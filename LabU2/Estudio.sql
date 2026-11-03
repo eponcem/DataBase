@@ -688,6 +688,125 @@ BEGIN
 
 END;
 
+
+
+-------------------------------------------------------------------------------
+-- TRIGGER
+-------------------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER EJEMPLO
+BEFORE INSERT -- O UPDATE,  DELETE O (INSERT OR UPDATE)
+ON TABLA_UTILIZAR
+FOR EACH ROW
+DECLARE -- VARIABLES GLOBALES A DECLARAR
+BEGIN
+END;
+
+/*
+Se solicita crear un trigger llamado TRG_E1_NOMBRE_MAYUSCULA para la tabla
+E1_EMPLEADOS, que permita almacenar el nombre de los empleados en mayúsculas,
+tanto al registrar un empleado como al modificar su nombre.
+
+Demuestre su funcionamiento insertando un empleado con nombre en minúsculas
+y modificando posteriormente su nombre por otro escrito en minúsculas.
+Verifique los valores almacenados mediante una consulta.
+*/
+
+CREATE OR REPLACE TRIGGER TRG_E1_NOMBRE_MAYUSCULA
+BEFORE INSERT OR UPDATE
+ON E1_EMPLEADOS
+FOR EACH ROW
+DECLARE NAME_MAYUS E1_EMPLEADOS.NOMBRE%TYPE;
+BEGIN   
+    NAME_MAYUS := UPPER(:NEW.NOMBRE);
+    :NEW.NOMBRE := NAME_MAYUS;
+
+END;
+
+
+/*
+Se solicita crear una tabla llamada PRODUCTOS_PRACTICA que permita almacenar
+el código del producto como clave primaria de tipo NUMBER, su nombre de tipo
+VARCHAR2(60), su precio de tipo NUMBER(10,2) y su stock de tipo NUMBER.
+
+Implemente un trigger llamado TRG_VALIDAR_PRODUCTO que controle el registro
+y la modificación de los productos. El precio deberá ser mayor que cero
+y el stock no podrá ser negativo. Ninguno de estos dos datos podrá ser nulo.
+
+Si el precio no cumple las condiciones, deberá informar el error
+'El precio debe ser mayor que cero'. Si el stock no cumple las condiciones,
+deberá informar 'El stock debe ser cero o mayor'. Cuando ambos datos sean
+inválidos, deberá informar primero el error correspondiente al precio.
+
+Los registros que incumplan estas reglas no deberán almacenarse y las
+modificaciones rechazadas deberán conservar los valores anteriores.
+
+Demuestre su funcionamiento registrando un producto válido, intentando
+registrar otro con precio inválido y modificando el stock de un producto
+existente a un valor negativo. Verifique los resultados mediante consultas.
+*/
+
+CREATE TABLE PRODUCTOS_PRACTICA (
+    ID_PRODU NUMBER,
+    NOMBRE_PRODU VARCHAR2(60),
+    PRECIO_PRODU NUMBER(10,2),
+    STOCK NUMBER,
+    CONSTRAINT PK_ID_PRODU PRIMARY KEY (ID_PRODU)
+);
+
+CREATE OR REPLACE TRIGGER TRG_VALIDAR_PRODUCTO
+BEFORE INSERT OR UPDATE
+ON PRODUCTOS_PRACTICA
+FOR EACH ROW
+DECLARE
+    APROBADO_PRECIO PRODUCTOS_PRACTICA.PRECIO_PRODU%TYPE;
+    APROBADO_STOCK PRODUCTOS_PRACTICA.STOCK%TYPE;
+BEGIN
+    IF (:NEW.PRECIO_PRODU IS NOT NULL AND :NEW.STOCK IS NOT NULL) THEN
+        IF (:NEW.PRECIO_PRODU > 0 AND :NEW.STOCK >= 0) THEN
+            APROBADO_PRECIO := :NEW.PRECIO_PRODU;
+            APROBADO_STOCK := :NEW.STOCK;
+        ELSIF (:NEW.PRECIO_PRODU > 0 AND :NEW.STOCK < 0) THEN
+            RAISE_APPLICATION_ERROR(-20000, 'EL STOCK DEBE SER MAYOR O IGUAL QUE CERO');
+        ELSIF (:NEW.PRECIO_PRODU <= 0 AND :NEW.STOCK >= 0) THEN
+            RAISE_APPLICATION_ERROR(-20001, 'EL PRECIO NO PUEDE SER NEGATIVO');
+        ELSE
+            RAISE_APPLICATION_ERROR(-20002, 'ERROR EN AMBAS VARIABLES, VERIFIQUE VALOR DEL PRECIO');
+        END IF;
+    ELSE
+       RAISE_APPLICATION_ERROR(-20003, 'PRECIO O STOCK NO PUEDEN SER NULOS');
+    END IF;
+END;
+
+
+
+/*
+Considere la tabla TRABAJADORES, que contiene las columnas ID_TRABAJADOR NUMBER
+como clave primaria, NOMBRE VARCHAR2(50) y SUELDO NUMBER(10,2).
+
+Se solicita implementar un trigger llamado TRG_CONTROLAR_SUELDO que impida
+disminuir el sueldo de un trabajador y que tampoco permita aumentarlo
+en más de un 20 % respecto de su valor anterior.
+
+El nuevo sueldo no podrá ser nulo. Si se incumple alguna condición, deberá
+rechazarse la modificación e informarse un error descriptivo.
+
+Considere que los sueldos existentes son positivos. Demuestre una modificación
+permitida y una rechazada mediante las sentencias correspondientes.
+*/
+
+
+
+
+
+
+
+
+
+
+
+
+
+-------------------------------------------------------------------------------
 /*
 EJERCICIO 2 - REAJUSTE SEGUN ANTIGUEDAD
 
@@ -797,3 +916,53 @@ compartidos, incluyendo transferencias en sentidos opuestos.
 */
 
 
+
+-------------------------------------------------------------------------------
+-- PRUEBAS
+-------------------------------------------------------------------------------
+
+CREATE TABLE EMPM_PRODUCTOS(
+    COD_PRODUCTO NUMBER,
+    NOMBRE_PRODUCTO VARCHAR2(50),
+    PRECIO_COMPRA NUMBER,
+    PRECIO_VENTA NUMBER,
+    CANTIDAD NUMBER,
+    STOCK NUMBER,
+    CONSTRAINT PK_COD_PRODUCTO PRIMARY KEY (COD_PRODUCTO)
+);
+
+CREATE TABLE EMPM_CLIENTE(
+    COD_CLIENTE NUMBER,
+    NOMBRE_CLIENTE VARCHAR2(50),
+    APELLIDO1_CLIENTE VARCHAR2(50),
+    APELLIDO2_CLIENTE VARCHAR2(50),
+    EMAIL_CLIENTE VARCHAR2(30),
+    CONSTRAINT PK_COD_CLIENTE PRIMARY KEY (COD_CLIENTE)
+);
+
+CREATE TABLE EMPM_VENTA(
+    COD_VENTA NUMBER,
+    FECHA_VENTA DATE,
+    TOTAL_VENTA NUMBER,
+    COD_CLIENTE NUMBER,
+    CONSTRAINT PK_COD_VENTA PRIMARY KEY (COD_VENTA),
+    CONSTRAINT FK_COD_CLIENTE FOREIGN KEY (COD_CLIENTE) REFERENCES EMPM_CLIENTE(COD_CLIENTE)
+);
+
+CREATE TABLE EMPM_DETALLE_VENTA(
+    COD_VENTA NUMBER,
+    COD_PRODUCTO NUMBER,
+    CANTIDAD NUMBER,
+    VALOR_TOTAL NUMBER,
+    CONSTRAINT PK_DETALLE_VENTA PRIMARY KEY (COD_VENTA, COD_PRODUCTO),
+    CONSTRAINT FK_COD_VENTA FOREIGN KEY (COD_VENTA) REFERENCES EMPM_VENTA(COD_VENTA),
+    CONSTRAINT FK_COD_PRODUCTO FOREIGN KEY (COD_PRODUCTO) REFERENCES EMPM_PRODUCTOS(COD_PRODUCTO)
+);
+
+CREATE TABLE EMPM_LOG_VENTAS(
+    COD_LOG NUMBER,
+    INSTRUCCION VARCHAR2(50),
+    DETALLE VARCHAR2(200),
+    FECHAYHORA DATE,
+    CONSTRAINT PK_COD_LOG PRIMARY KEY (COD_LOG)
+);
